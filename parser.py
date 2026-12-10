@@ -28,9 +28,7 @@ def get_config() -> dict[str, str] | None:
                         # raise ConfigParseError("KEY=VALUE syntax not respected")
 
                     if args[0] in VALID_KEYS:
-                        config.update(
-                            {args[0].strip("\n"): args[1].strip("\n")}
-                        )
+                        config.update({args[0].strip(): args[1].strip()})
         missing = False
         for key in VALID_KEYS:
             if not config.get(key):
