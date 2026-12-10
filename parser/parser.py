@@ -1,4 +1,5 @@
 import sys
+from dataclasses import dataclass
 
 VALID_KEYS: list[str] = [
     "WIDTH",
@@ -7,44 +8,118 @@ VALID_KEYS: list[str] = [
     "EXIT",
     "OUTPUT_FILE",
     "PERFECT",
+    "SEED",
 ]
 
 
-class ConfigParseError(Exception):
-    def __init__(
-        self, message: str = "Error while parsing config file"
-    ) -> None:
-        super().__init__(message)
+class ConfigError(Exception):
+    """Base class for all configuration errors."""
 
 
-def get_config(filepath: str = "config.txt") -> dict[str, str]:
-    config: dict[str, str] = {}
+class ConfigParseError(ConfigError):
+    """The file cannot be read or its syntax/conversions are invalid."""
+
+
+class ConfigValidationError(ConfigError):
+    """The parsed values violate a semantic constraint."""
+
+
+def _parse_int(key: str, value: str) -> int:
+    """Convert *value* to int, naming *key* in the error if it fails."""
     try:
-        with open(filepath) as f:
-            for line in f:
-                line = line.strip()
-                if not line.startswith("#"):
-                    args = line.split("=")
-                    if len(args) != 2:
-                        print("KEY=VALUE syntax not respected")
-                        raise ConfigParseError(
-                            "KEY=VALUE syntax not respected"
-                        )
+        return int(value.strip())
+    except ValueError:
+        raise ConfigError(
+            f"{key}: expected an integer, got {value!r}"
+        ) from None
 
-                    if args[0] in VALID_KEYS:
-                        config.update({args[0].strip(): args[1].strip()})
-        for key in VALID_KEYS:
-            if key not in config:  # .get(key):
-                raise ConfigParseError(f"Missing mandatory key: {key}")
-        return config
-    except (
-        FileNotFoundError,
-        PermissionError,
-        IsADirectoryError,
-        OSError,
-        UnicodeDecodeError,
-    ) as e:
-        raise ConfigParseError(f"Error while opening file: {e}")
+
+def _parse_bool(key: str, value: str) -> bool:
+    """Convert *value* to bool; only 'True'/'False' (any case) allowed."""
+    normalized = value.strip().lower()
+    if normalized == "true":
+        return True
+    if normalized == "false":
+        return False
+    raise ConfigError(f"{key}: expected True or False, got {value!r}")
+
+
+def _parse_coord(key: str, value: str) -> tuple[int, int]:
+    """Convert an 'x,y' string to an (x, y) tuple of ints."""
+    parts = value.split(",")
+    if len(parts) != 2:
+        raise ConfigError(f"{key}: expected 'x,y' coordinates, got {value!r}")
+    try:
+        x = int(parts[0].strip())
+        y = int(parts[1].strip())
+    except ValueError:
+        raise ConfigError(
+            f"{key}: coordinates must be integers, got {value!r}"
+        ) from None
+    return (x, y)
+
+
+@dataclass(frozen=True)
+class Config:
+    width: int
+    height: int
+    entry: tuple[int, int]
+    exit: tuple[int, int]
+    output_file: str
+    perfect: bool
+    seed: int
+
+    def __post_init__(self) -> None:
+        if self.width <= 0 or self.height <= 0:
+            raise ConfigError("WIDTH and HEIGHT must be positive")
+        if self.entry == self.exit:
+            raise ConfigError("ENTRY and EXIT must differ")
+
+    @classmethod
+    def from_file(cls, filepath: str) -> "Config":
+        raw: dict[str, str] = {}
+        try:
+            with open(filepath) as f:
+                for line in f:
+                    line = line.strip()
+                    if not line.startswith("#"):
+                        args = line.split("=")
+                        if len(args) != 2:
+                            raise ConfigParseError(
+                                "KEY=VALUE syntax not respected"
+                            )
+                        if args[0].strip() in VALID_KEYS:
+                            raw.update({args[0].strip(): args[1].strip()})
+            for key in VALID_KEYS:
+                if key not in raw:  # .get(key):
+                    raise ConfigParseError(f"Missing mandatory key: {key}")
+            return cls(
+                width=_parse_int("WIDTH", raw["WIDTH"]),
+                height=_parse_int("HEIGHT", raw["HEIGHT"]),
+                entry=_parse_coord("ENTRY", raw["ENTRY"]),
+                exit=_parse_coord("EXIT", raw["EXIT"]),
+                output_file=raw["OUTPUT_FILE"].strip(),
+                perfect=_parse_bool("PERFECT", raw["PERFECT"]),
+                seed=_parse_int("SEED", raw["SEED"]) if "SEED" in raw else 42,
+            )
+        except (
+            FileNotFoundError,
+            PermissionError,
+            IsADirectoryError,
+            OSError,
+            UnicodeDecodeError,
+        ) as e:
+            raise ConfigParseError(f"Error while opening file: {e}")
+
+    def __str__(self) -> str:
+        return f"""Config:
+WIDTH: {self.width}
+HEIGHT: {self.height}
+ENTRY: {self.entry}
+EXIT: {self.exit}
+OUTPUT_FILE: {self.output_file}
+PERFECT: {self.perfect}
+SEED: {self.seed}"""
 
 
 def main() -> None:
@@ -53,11 +128,9 @@ def main() -> None:
         return
     filepath = sys.argv[1]
     try:
-        config = get_config(filepath)
-        for key, value in config.items():
-            print(f"{key}={value}")
-
-    except ConfigParseError as e:
+        config = Config.from_file(filepath)
+        print(config)
+    except ConfigError as e:
         print(e)
 
 

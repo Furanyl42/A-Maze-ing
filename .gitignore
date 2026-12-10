@@ -6,3 +6,7 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+en.subject.txt
+en.subject.pdf
+maze_analyzer.py
+mlx-2.2.tgz
