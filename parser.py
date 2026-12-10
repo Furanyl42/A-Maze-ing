@@ -12,30 +12,28 @@ class ConfigParseError(Exception):
     def __init__(
         self, message: str = "Error while parsing config file"
     ) -> None:
-        super().__init__(self, message)
+        super().__init__(message)
 
 
-def get_config() -> dict[str, str] | None:
-    config = {}
+def get_config(filepath: str = "config.txt") -> dict[str, str]:
+    config: dict[str, str] = {}
     try:
-        with open("config.txt") as f:
+        with open(filepath) as f:
             for line in f:
+                line = line.strip()
                 if not line.startswith("#"):
                     args = line.split("=")
                     if len(args) != 2:
                         print("KEY=VALUE syntax not respected")
-                        return None
-                        # raise ConfigParseError("KEY=VALUE syntax not respected")
+                        raise ConfigParseError(
+                            "KEY=VALUE syntax not respected"
+                        )
 
                     if args[0] in VALID_KEYS:
                         config.update({args[0].strip(): args[1].strip()})
-        missing = False
         for key in VALID_KEYS:
-            if not config.get(key):
-                missing = True
-                print(f"Missing mandatory key: {key}")
-        if missing:
-            return None
+            if key not in config:  # .get(key):
+                raise ConfigParseError(f"Missing mandatory key: {key}")
         return config
     except (
         FileNotFoundError,
@@ -44,15 +42,17 @@ def get_config() -> dict[str, str] | None:
         OSError,
         UnicodeDecodeError,
     ) as e:
-        print(f"Error while opening file: {e}")
-        return None
+        raise ConfigParseError(f"Error while opening file: {e}")
 
 
 def main() -> None:
-    config = get_config()
-    if config:
+    try:
+        config = get_config()
         for key, value in config.items():
             print(f"{key}={value}")
+
+    except ConfigParseError as e:
+        print(e)
 
 
 if __name__ == "__main__":
