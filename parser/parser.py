@@ -1,6 +1,5 @@
 import sys
 
-
 VALID_KEYS: list[str] = [
     "WIDTH",
     "HEIGHT",
@@ -49,7 +48,6 @@ def get_config(filepath: str = "config.txt") -> dict[str, str]:
 
 
 def main() -> None:
-
     if len(sys.argv) != 2:
         print("Need one argument")
         return
