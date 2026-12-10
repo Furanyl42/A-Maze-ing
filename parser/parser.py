@@ -131,7 +131,7 @@ def main() -> None:
         config = Config.from_file(filepath)
         print(config)
     except ConfigError as e:
-        print(e)
+        print(e, file=sys.stderr)
 
 
 if __name__ == "__main__":
