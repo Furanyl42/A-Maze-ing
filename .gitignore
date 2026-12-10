@@ -1,4 +1,8 @@
-en.subject.txt
-en.subject.pdf
-maze_analyzer.py
-mlx-2.2.tgz
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.pytest_cache/
+build/
+dist/
+*.egg-info/
