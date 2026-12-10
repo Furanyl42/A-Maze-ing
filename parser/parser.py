@@ -1,3 +1,6 @@
+import sys
+
+
 VALID_KEYS: list[str] = [
     "WIDTH",
     "HEIGHT",
@@ -46,8 +49,13 @@ def get_config(filepath: str = "config.txt") -> dict[str, str]:
 
 
 def main() -> None:
+
+    if len(sys.argv) != 2:
+        print("Need one argument")
+        return
+    filepath = sys.argv[1]
     try:
-        config = get_config()
+        config = get_config(filepath)
         for key, value in config.items():
             print(f"{key}={value}")
 
