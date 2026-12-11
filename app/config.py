@@ -1,4 +1,3 @@
-import sys
 from dataclasses import dataclass
 
 REQUIRED_KEYS: list[str] = [
@@ -118,7 +117,7 @@ class Config:
             OSError,
             UnicodeDecodeError,
         ) as e:
-            raise ConfigParseError(f"Error while opening file: {e}")
+            raise ConfigParseError(f"Error while opening file: {e}") from None
 
     def __str__(self) -> str:
         return f"""Config:
@@ -129,19 +128,3 @@ EXIT: {self.exit}
 OUTPUT_FILE: {self.output_file}
 PERFECT: {self.perfect}
 SEED: {self.seed}"""
-
-
-def main() -> None:
-    if len(sys.argv) != 2:
-        print("Need one argument")
-        return
-    filepath = sys.argv[1]
-    try:
-        config = Config.from_file(filepath)
-        print(config)
-    except ConfigError as e:
-        print(e, file=sys.stderr)
-
-
-if __name__ == "__main__":
-    main()
