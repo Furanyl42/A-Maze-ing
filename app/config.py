@@ -65,7 +65,7 @@ class Config:
     exit: tuple[int, int]
     output_file: str
     perfect: bool
-    seed: int
+    seed: int | None = None
 
     def __post_init__(self) -> None:
         if self.width <= 0 or self.height <= 0:
@@ -108,7 +108,9 @@ class Config:
                 exit=_parse_coord("EXIT", raw["EXIT"]),
                 output_file=raw["OUTPUT_FILE"].strip(),
                 perfect=_parse_bool("PERFECT", raw["PERFECT"]),
-                seed=_parse_int("SEED", raw["SEED"]) if "SEED" in raw else 42,
+                seed=_parse_int("SEED", raw["SEED"])
+                if "SEED" in raw
+                else None,
             )
         except (
             FileNotFoundError,

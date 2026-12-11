@@ -69,9 +69,9 @@ def test_valid_config_with_seed(tmp_path: Path) -> None:
     assert config.seed == 7
 
 
-def test_valid_config_without_seed_defaults_to_42(tmp_path: Path) -> None:
+def test_valid_config_without_seed_defaults_to_None(tmp_path: Path) -> None:
     config = _load(tmp_path, _config_text(omit="SEED"))
-    assert config.seed == 42
+    assert config.seed is None
 
 
 def test_comments_and_blank_lines_are_ignored(tmp_path: Path) -> None:
@@ -155,8 +155,9 @@ def test_line_without_equals_raises_parse_error(tmp_path: Path) -> None:
     "key, value",
     [("WIDTH", "abc"), ("WIDTH", "3.5"), ("HEIGHT", ""), ("SEED", "x")],
 )
-def test_invalid_int_raises_parse_error(tmp_path: Path, key: str,
-                                        value: str) -> None:
+def test_invalid_int_raises_parse_error(
+    tmp_path: Path, key: str, value: str
+) -> None:
     with pytest.raises(ConfigParseError, match=key):
         _load(tmp_path, _config_text({key: value}))
 
@@ -168,8 +169,7 @@ def test_invalid_bool_raises_parse_error(tmp_path: Path, value: str) -> None:
 
 
 @pytest.mark.parametrize("value", ["2-2", "2", "2,2,2", "a,b", ","])
-def test_invalid_coord_raises_parse_error(tmp_path: Path,
-                                          value: str) -> None:
+def test_invalid_coord_raises_parse_error(tmp_path: Path, value: str) -> None:
     with pytest.raises(ConfigParseError, match="ENTRY"):
         _load(tmp_path, _config_text({"ENTRY": value}))
 
@@ -207,13 +207,21 @@ def test_entry_equal_exit_raises_validation_error(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("value", ["", "   "])
-def test_empty_output_file_raises_validation_error(tmp_path: Path,
-                                                   value: str) -> None:
+def test_empty_output_file_raises_validation_error(
+    tmp_path: Path, value: str
+) -> None:
     with pytest.raises(ConfigValidationError, match="OUTPUT_FILE"):
         _load(tmp_path, _config_text({"OUTPUT_FILE": value}))
 
 
 def test_direct_construction_is_validated_without_file() -> None:
     with pytest.raises(ConfigValidationError, match="ENTRY out of bounds"):
-        Config(width=10, height=10, entry=(10, 0), exit=(0, 0),
-               output_file="maze.txt", perfect=True, seed=1)
+        Config(
+            width=10,
+            height=10,
+            entry=(10, 0),
+            exit=(0, 0),
+            output_file="maze.txt",
+            perfect=True,
+            seed=1,
+        )
