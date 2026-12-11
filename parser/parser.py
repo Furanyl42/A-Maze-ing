@@ -1,15 +1,16 @@
 import sys
 from dataclasses import dataclass
 
-VALID_KEYS: list[str] = [
+REQUIRED_KEYS: list[str] = [
     "WIDTH",
     "HEIGHT",
     "ENTRY",
     "EXIT",
     "OUTPUT_FILE",
     "PERFECT",
-    "SEED",
 ]
+
+OPTIONAL_KEYS: list[str] = ["SEED"]
 
 
 class ConfigError(Exception):
@@ -29,9 +30,7 @@ def _parse_int(key: str, value: str) -> int:
     try:
         return int(value.strip())
     except ValueError:
-        raise ConfigError(
-            f"{key}: expected an integer, got {value!r}"
-        ) from None
+        raise ConfigParseError(f"{key}: {value} is not an integer") from None
 
 
 def _parse_bool(key: str, value: str) -> bool:
@@ -41,21 +40,21 @@ def _parse_bool(key: str, value: str) -> bool:
         return True
     if normalized == "false":
         return False
-    raise ConfigError(f"{key}: expected True or False, got {value!r}")
+    raise ConfigParseError(f"{key}: {value} is not a bool")
 
 
 def _parse_coord(key: str, value: str) -> tuple[int, int]:
     """Convert an 'x,y' string to an (x, y) tuple of ints."""
     parts = value.split(",")
     if len(parts) != 2:
-        raise ConfigError(f"{key}: expected 'x,y' coordinates, got {value!r}")
+        raise ConfigParseError(
+            f"{key}: {value} is not valid coordinates 'x,y'"
+        )
     try:
         x = int(parts[0].strip())
         y = int(parts[1].strip())
     except ValueError:
-        raise ConfigError(
-            f"{key}: coordinates must be integers, got {value!r}"
-        ) from None
+        raise ConfigParseError(f"{key}: {value} is not an integer") from None
     return (x, y)
 
 
@@ -71,9 +70,14 @@ class Config:
 
     def __post_init__(self) -> None:
         if self.width <= 0 or self.height <= 0:
-            raise ConfigError("WIDTH and HEIGHT must be positive")
+            raise ConfigValidationError("WIDTH and HEIGHT must be positive")
         if self.entry == self.exit:
-            raise ConfigError("ENTRY and EXIT must differ")
+            raise ConfigValidationError("ENTRY and EXIT must differ")
+        for name, (x, y) in (("ENTRY", self.entry), ("EXIT", self.exit)):
+            if not (0 <= x < self.width and 0 <= y < self.height):
+                raise ConfigValidationError(f"{name} out of bounds: {x},{y}")
+        if not self.output_file.strip():
+            raise ConfigValidationError("OUTPUT_FILE must not be empty")
 
     @classmethod
     def from_file(cls, filepath: str) -> "Config":
@@ -82,15 +86,20 @@ class Config:
             with open(filepath) as f:
                 for line in f:
                     line = line.strip()
-                    if not line.startswith("#"):
-                        args = line.split("=")
-                        if len(args) != 2:
-                            raise ConfigParseError(
-                                "KEY=VALUE syntax not respected"
-                            )
-                        if args[0].strip() in VALID_KEYS:
-                            raw.update({args[0].strip(): args[1].strip()})
-            for key in VALID_KEYS:
+                    if not line or line.startswith("#"):
+                        continue
+                    args = line.split("=")
+                    if len(args) != 2:
+                        raise ConfigParseError(
+                            "KEY=VALUE syntax not respected"
+                        )
+                    if args[0].strip() in raw:
+                        raise ConfigParseError(
+                            f"Duplicate key: {args[0].strip()}"
+                        )
+                    if args[0].strip() in [*REQUIRED_KEYS, *OPTIONAL_KEYS]:
+                        raw.update({args[0].strip(): args[1].strip()})
+            for key in REQUIRED_KEYS:
                 if key not in raw:  # .get(key):
                     raise ConfigParseError(f"Missing mandatory key: {key}")
             return cls(
